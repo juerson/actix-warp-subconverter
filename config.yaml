@@ -1,4 +1,4 @@
-# ================= actix-warp-subconverter 配置 =================
+# ================= cfwarp-converter-rs 配置 =================
 # config.yaml 与 templates/ 全部热更新：修改保存即生效，无需重启 Web 主程序。
 # 旧版 warp_parameters 结构已废弃，不再兼容（加载器会明确报错提示）。
 

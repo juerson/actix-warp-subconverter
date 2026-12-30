@@ -1,4 +1,4 @@
-# actix-warp-subconverter
+# cfwarp-converter-rs
 
 基于 actix-web 的本地订阅转换服务：把 Cloudflare WARP 的 WireGuard / MASQUE 转换为第三方客户端的完整配置或分享链接，支持消费者版 / 团队版（Zero Trust）多账号池、AmneziaWG、优选 IP 与配置热更新。
 

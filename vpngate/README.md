@@ -192,7 +192,7 @@ python main.py --probe -n 50 --serve
 ## 目录结构
 
 ```
-actix-warp-subconverter/
+cfwarp-converter-rs/
 ├── templates/
 │   └── sing-box.json        # sing-box 配置模板（含 {all} 占位符）
 └── vpngate/
