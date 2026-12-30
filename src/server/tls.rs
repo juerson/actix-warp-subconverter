@@ -26,12 +26,12 @@ pub fn server_config(
     key_file: &str,
     extra_sans: &[String],
 ) -> Result<ServerConfig, String> {
-    let cert_path = Path::new(cert_file);
-    let key_path = Path::new(key_file);
-    let ca_cert_path = sibling(cert_path, CA_CERT_NAME);
-    let ca_key_path = sibling(cert_path, CA_KEY_NAME);
-    let marker = sibling(cert_path, MARKER_NAME);
-    let sans_file = sibling(cert_path, SANS_NAME);
+    let cert_path = normalize(Path::new(cert_file));
+    let key_path = normalize(Path::new(key_file));
+    let ca_cert_path = sibling(&cert_path, CA_CERT_NAME);
+    let ca_key_path = sibling(&cert_path, CA_KEY_NAME);
+    let marker = sibling(&cert_path, MARKER_NAME);
+    let sans_file = sibling(&cert_path, SANS_NAME);
 
     let wanted_sans = san_names(extra_sans);
     let sans_text = wanted_sans.join("\n");
@@ -46,8 +46,8 @@ pub fn server_config(
             print_trust_hint(&ca_cert_path)?;
         }
         generate_server_cert(
-            cert_path,
-            key_path,
+            &cert_path,
+            &key_path,
             &ca_cert_path,
             &ca_key_path,
             &wanted_sans,
@@ -63,8 +63,8 @@ pub fn server_config(
         );
     }
 
-    let certs = load_certs(cert_path)?;
-    let key = load_key(key_path)?;
+    let certs = load_certs(&cert_path)?;
+    let key = load_key(&key_path)?;
     ServerConfig::builder()
         .with_no_client_auth()
         .with_single_cert(certs, key)
@@ -73,11 +73,17 @@ pub fn server_config(
 
 /// 本地 CA 的 DER 证书路径（供 `/ca.cer` 下载）。
 pub fn ca_cer_path(cert_file: &str) -> PathBuf {
-    sibling(Path::new(cert_file), CA_CER_NAME)
+    sibling(&normalize(Path::new(cert_file)), CA_CER_NAME)
 }
 
 fn sibling(cert_path: &Path, name: &str) -> PathBuf {
     cert_path.with_file_name(name)
+}
+
+/// 归一化路径分隔符：配置里的 `/` 在 Windows 下会被原样保留在 display 输出中（如 `data/tls\ca.pem`），
+/// 用平台分隔符重组组件，使打印与真实写入路径一致。
+fn normalize(path: &Path) -> PathBuf {
+    path.components().collect()
 }
 
 /// 生成本地根 CA（IsCa=CA，可签发证书），同时输出 PEM 与可直接双击安装的 DER(.cer)。
