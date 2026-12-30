@@ -1,26 +1,282 @@
-warp_parameters:
-  - private_key: +Cgu25E1zo9PkW5fC299zgbGVGKJamWgF6/iqQdoUW0=
-    public_key: bmXOC+F1FxEMF9dyiK2H5/1SUtzH0JuVo51h2wPfgyo=
-    reserved: 
-    v4: 172.16.0.2
-    v6: 2606:4700:110:805e:1441:a533:975b:8a39
-  - private_key: GKaNRx+KVRL3F1sguZHO8wh70yUprNsPjmUapCGUsGk=
-    public_key: bmXOC+F1FxEMF9dyiK2H5/1SUtzH0JuVo51h2wPfgyo=
-    reserved: [ 121, 102, 72 ]
-    v4: 172.16.0.2
-    v6: 2606:4700:110:88f9:54b8:120e:d01d:c77e
-  - private_key: qEqlXOEDcFt803y8Gs/fo8DuZJpZpWV/FSh1oKReFXI=
-    public_key: bmXOC+F1FxEMF9dyiK2H5/1SUtzH0JuVo51h2wPfgyo=
-    reserved: [ 18, 15, 251 ]
-    v4: 172.16.0.2
-    v6: 2606:4700:110:890f:f926:98fe:7e61:d0e7
-  - private_key: +HfkMSyh7obEkX4J8Qa7Xk77CLVn45AW4CdBbnFNaGc=
-    public_key: bmXOC+F1FxEMF9dyiK2H5/1SUtzH0JuVo51h2wPfgyo=
-    reserved: [ 92, 242, 140 ]
-    v4: 172.16.0.2
-    v6: 2606:4700:110:83e8:84f7:8c64:70b4:6709
-  - private_key: cA8htoCSuLJbax8I6HewsDTwTbuWt5DjEItcGvLGREw=
-    public_key: bmXOC+F1FxEMF9dyiK2H5/1SUtzH0JuVo51h2wPfgyo=
-    reserved: [ 50, 15, 234 ]
-    v4: 172.16.0.2
-    v6: 2606:4700:110:8c0b:359c:ee61:a221:d261
+# ================= actix-warp-subconverter 配置 =================
+# config.yaml 与 templates/ 全部热更新：修改保存即生效，无需重启 Web 主程序。
+# 旧版 warp_parameters 结构已废弃，不再兼容（加载器会明确报错提示）。
+
+# ================= 服务 =================
+server:
+  host: 0.0.0.0
+  port: 18081
+  # 本地 HTTPS（与 HTTP 同时监听，互不影响）。开启后 https://host:tls_port 可访问。
+  # 首次开启自动生成本地 CA（ca.pem / ca.cer / ca-key.pem）和由它签发的服务器证书；
+  # 把 ca.cer 导入“受信任的根证书颁发机构”一次后，浏览器/订阅客户端不再报证书错误。
+  # 局域网设备可直接访问 http://本机IP:port/ca.cer 下载该证书。
+  tls: true
+  tls_port: 18443
+  cert_file: data/tls/cert.pem
+  key_file: data/tls/key.pem
+  # 额外证书 SAN（域名或 IP）：用其他地址/域名访问本服务时补充到这里，
+  # 内置已包含 localhost / 127.0.0.1 / ::1 / 本机局域网 IP / 主机名。
+  tls_sans: []
+
+# ================= 默认值（URL 不传参数时全部从这里取） =================
+defaults:
+  protocol: mix                # 无参数请求的默认协议: mix | wg | mq/masque
+  mode: consumer               # 无参数请求的默认账号版本: consumer | team
+  register_mode: reuse         # 只对消费者wg/masque生效。reuse (默认)追尾式复用注册（失败则换新）；fill：自上往下探测并填满才换新；fresh 每次都注册新账号（用完就丢）
+  mtu:
+    wg: 1340                   # WireGuard 默认 MTU（按协议区分，URL 不提供 mtu）
+    masque: 1361               # MASQUE 默认 MTU
+  dns:                         # 转换器用到的 DNS（mihomo/singbox/clashrs/v2rayn wireguard 链接等）
+    - 1.1.1.1
+    - 1.0.0.1
+    - 2606:4700:4700::1111
+    - 2606:4700:4700::1001
+  amnezia: off                 # AmneziaWG 默认: off | random | 固定参数串（URL amnezia= 可覆盖）
+  file_data: auto              # 数据源全局开关: auto | on | off（URL filedata= 可覆盖）
+  ipver: all                   # 端点 IP 版本默认值（URL ipver= 未传时生效）: all(不区分) | 4 | 6
+  # 链式代理（URL chain=on 开关；combo/endpoint 为 URL 未传时的默认组合，再缺用代码默认 wg-wg / same）
+  chain:
+    combo: wg-wg                 # wg-wg | masque-masque | wg-masque | masque-wg | ovpn-wg | ovpn-masque
+    endpoint: same               # same(内/外层同 ip:port) | different
+                                 # 注意：different 仅对同 kind 双层（wg-wg / masque-masque）生效；
+                                 # 不同 kind 组合（wg-masque / masque-wg / ovpn-*）内外层本就各取各的端点，此参数无效果
+    # OpenVPN(VPN Gate) 抓取（链式 ovpn-* 组合用；优先级：配置 > 代码默认，URL 无对应参数）
+    openvpn:
+      api_url: "https://www.vpngate.net/api/iphone/"   # VPN Gate 接口（被阻断可换镜像）
+      countries: ""              # 逗号分隔国家码，如 "JP,KR"；空 = 全部
+      limit: 20                  # 单份配置抓取的 openvpn 节点数上限
+      sort: api                  # api(接口顺序) | score | ping | speed
+      http_proxy: 
+        # HTTP(S) 代理候选，按顺序 TCP 探测取第一个可用者，失败自动换下一个；空数组 = 直连
+        - "http://127.0.0.1:10808"
+        - "http://127.0.0.1:7897"
+        - "http://127.0.0.1:7890"
+        - "http://127.0.0.1:1080"
+        - "http://127.0.0.1:10801"
+      timeout: 60                # 单次 HTTP 读写超时（秒）；经代理抓取实测 20s+，太短会误判失败，慢时调大
+      retries: 3                 # 抓取重试次数
+      # VPN Gate 抓取缓存：解决“每次订阅都同步抓取 → 客户端导入超时”
+      cache_ttl: 900             # 缓存有效期(秒)：0=关闭(每次同步抓)；>0=文件缓存+请求触发后台刷新，有缓存先秒回，过期后台刷新
+      cache_file: data/openvpn-cache.json   # 缓存文件（相对程序目录）
+      startup_warm: true         # 启动时若缓存缺失/过期，后台预热一次（不阻塞启动，非常驻轮询）
+      failure_backoff: 60        # 后台刷新失败退避(秒)，避免上游故障时频繁请求
+      # 附加分组（仅 ovpn-* 链式组合注入；中性字段，用途自定）：分组成员 = 链式出口，
+      # 规则集流量指向该分组；换规则集/改分组名改这里即可，代码不感知具体用途。
+      group_name: "🤖 AI 服务"   # 分组名（mihomo select / sing-box selector）；留空 = 不注入分组与规则
+      mihomo_rules_urls:         # mihomo rule-provider 列表（可多条，按序 RULE-SET）；留空 = 只加分组不注入规则
+        - "https://cdn.jsdelivr.net/gh/VPSDance/ai-proxy-rules@main/rules/clash/global.yaml"
+      singbox_rules_urls:        # sing-box remote rule-set 列表（可多条，合并为一条 route 规则）；留空 = 同上
+        - "https://cdn.jsdelivr.net/gh/VPSDance/ai-proxy-rules@main/rules/sing-box/global.json"
+  # MASQUE 证书指纹服务（SNI 域名统一在 defaults 管理；账号未写 server_name 时按 kind 回退到这里）
+  cert_sha:
+    consumer: consumer-masque.cloudflareclient.com   # 消费者版 SNI（对齐 Python MASQUE_SERVER_NAME）
+    team: zt-masque.cloudflareclient.com             # 团队版 SNI（对齐 Python register.py 写入值）
+    cache_file: data/masque-cert-sha.json            # 缓存文件（entries 按 SNI 分条 + updated 时间戳）
+    ttl_days: 7                                      # 缓存有效期（天），过期触发在线刷新
+    fetch_endpoints:                                 # QUIC(h3) 抓取目标端点（SNI 用上方域名）
+      - 162.159.197.1:443
+      - 162.159.197.2:443
+    fetch_timeout: 5                                 # 单次抓取超时（秒）
+    fail_policy: stale                               # 抓取失败策略: stale(用旧值/空串) | empty | error
+  # 内置 CIDR × 端口池（仅 filedata=off 或数据文件缺失时使用，与 sources.generation 配合）。
+  # key 与 sources.files 同一套 kind；只写要改的池，缺省的 kind 用代码内置默认。
+  # ipv6_cidrs 允许空数组 = 悬空占位（ipver=6 自动回退 IPv4）；ports 不能为空；
+  # host_mode 不在此配置（wg 段内随机 / masque 固定取 :1/:2，由协议决定）。
+  pools:
+    consumer-wg:
+      ipv4_cidrs: [162.159.192.0/24, 162.159.195.0/24, 188.114.96.0/24, 188.114.97.0/24, 188.114.98.0/24, 188.114.99.0/24]
+      ipv6_cidrs: ["2606:4700:d0::/48", "2606:4700:d1::/48"]
+      ports: [500, 854, 859, 864, 878, 880, 890, 891, 894, 903, 908, 928, 934, 939, 942, 943, 945, 946, 955, 968, 987, 988, 1002, 1010, 1014, 1018, 1070, 1074, 1180, 1387, 1843, 2371, 2506, 3138, 3476, 3581, 3854, 4177, 4198, 4233, 5279, 5956, 7103, 7152, 7156, 7281, 7559, 8319, 8742, 8854, 8886, 2408, 1701, 4500]
+    consumer-masque:
+      ipv4_cidrs: [162.159.198.0/24, 162.159.199.0/24]
+      ipv6_cidrs: ["2606:4700:103::/48"]
+      ports: [443, 500, 1701, 4500, 4443, 8443, 8095]
+    team-wg:
+      ipv4_cidrs: [162.159.193.0/24]
+      ipv6_cidrs: ["2606:4700:100::/48"]
+      ports: [2408, 500, 1701, 4500] # 发现消费者版的wg端口也有可以在团队版中使用
+    team-masque:
+      ipv4_cidrs: [162.159.197.0/24]
+      ipv6_cidrs: ["2606:4700:102::/48"]
+      ports: [443, 500, 1701, 4500, 4443, 8443, 8095]
+
+# ================= 账号（多账号随机池） =================
+# URL 不指定账号 —— 每次请求在 enabled=true 的账号中按 kind 随机选取；
+# 要固定/剔除某个账号：改 enabled: false，或直接删除该账号条目（热改即生效）。
+# 手改前必读（写错任何一项都会导致整份 config.yaml 拒载：启动时报错退出，热改时沿用上一份配置）：
+#   id       必填、全表唯一，重复直接报错；仅程序内部标识，不进输出内容。
+#   kind     必填，只能取以下四个固定值，不可自创、不可拼错：
+#            consumer-wg / consumer-masque / team-wg / team-masque
+#   enabled  可省，缺省 true；false = 暂时踢出随机池
+#   expire   可省（本机时区）。消费者版 = 注册 API 返回 ttl 换算；
+#            团队版 = 注册日 + 100 年，或注册接口返回的 ttl。留空/写错 = 不判过期。
+#            程序在启动与热加载时会校验：已过期的启用账号会被就地改成 enabled: false，
+#            并在输出/日志中提示；已 enabled: false 的过期账号不再重复提示（重启也不打扰）。
+#            续期或重新注册后把该行改回 true 即可。
+#            register 注册成功后会自动追加此字段。
+#   team     仅 team-* 类用作标记，不参与生成输出；wg 类误写无效。
+#   其余字段按 kind 分两组，不能混用：
+#     *-wg     类 → private_key / public_key / addresses 必填，reserved 可省（= 无混淆）
+#     *-masque 类 → private_key / public_key / ipv4 必填；ipv6 / server_name 可省
+#                   （server_name 省略时按 kind 回退 defaults.cert_sha 里的 SNI）
+accounts:
+  # ---------- 消费者 WireGuard ----------
+  - id: cwg-01
+    kind: consumer-wg
+    label: 消费者 WG-01
+    enabled: true
+    device_name: WARP-ffedb7fe
+    expire: "2027-03-16 06:43:57"
+    private_key: "uLYTvoJj9Pb7xpqJI/SDyGaRf5THR70w2001HQwsMmY="
+    public_key: "bmXOC+F1FxEMF9dyiK2H5/1SUtzH0JuVo51h2wPfgyo="
+    reserved: [81, 187, 175]
+    addresses: [172.16.0.2/32, 2606:4700:110:892c:4684:fecb:120f:c1a/128]
+    reg_token: "43d32ec4-fd16-42d3-92cf-f42bee2b993f"
+  - id: cwg-02
+    kind: consumer-wg
+    label: 消费者 WG-02
+    enabled: true
+    device_name: WARP-a34ac8bd
+    expire: "2027-03-16 06:47:31"
+    private_key: "0B/emmVOToZv31kV4uTdycctOZFi1fAfwgwsJIeo42s="
+    public_key: "bmXOC+F1FxEMF9dyiK2H5/1SUtzH0JuVo51h2wPfgyo="
+    reserved: [253, 9, 94]
+    addresses: [172.16.0.2/32, 2606:4700:110:828c:92b7:6e5:be9:c02f/128]
+    reg_token: "a4a17c40-bf21-4642-b9a0-d80cd4caf45d"
+  - id: cwg-03
+    kind: consumer-wg
+    label: 消费者 WG-03
+    enabled: true
+    device_name: WARP-c341ebbd
+    expire: "2027-03-16 06:48:19"
+    private_key: "QMKGklhfnymRkVWhi8sJC7OdmDk+bnf+Lk2mbhUoWGU="
+    public_key: "bmXOC+F1FxEMF9dyiK2H5/1SUtzH0JuVo51h2wPfgyo="
+    reserved: [201, 232, 174]
+    addresses: [172.16.0.2/32, 2606:4700:110:832f:da2b:bc3c:2364:38b/128]
+    reg_token: "bfae1b71-07c4-4116-a7e3-a817fca70103"
+
+  # ---------- 消费者 MASQUE ----------
+  - id: cmq-01
+    kind: consumer-masque
+    label: 消费者 MASQUE-01
+    enabled: true
+    device_name: MASQUE-e7b09115
+    expire: "2027-03-16 06:43:22"
+    private_key: "MHcCAQEEIIjGrxsMxvQZ3nov+lNTbi7y0tb0cnZhGnvOcuJUfMqBoAoGCCqGSM49AwEHoUQDQgAE6zCcADru2K3Uojsm6GRSTVTx0nGILlkPj0Zwt2AQM5kcRGIq1nXeH+LQ7rdUuHIAdyXQ9syYCwuW3D9wj+6n2Q=="
+    public_key: "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEIaU7MToJm9NKp8YfGxR6r+/h4mcG7SxI8tsW8OR1A5tv/zCzVbCRRh2t87/kxnP6lAy0lkr7qYwu+ox+k3dr6w=="
+    ipv4: 172.16.0.2
+    ipv6: 2606:4700:110:8cd6:3db6:9856:7912:825c
+    server_name: consumer-masque.cloudflareclient.com
+    reg_token: "73260645-d80d-4277-8112-c14a05834fb0"
+  - id: cmq-02
+    kind: consumer-masque
+    label: 消费者 MASQUE-02
+    enabled: true
+    device_name: MASQUE-4ebcb48c
+    expire: "2027-03-16 06:47:48"
+    private_key: "MHcCAQEEIDyeroAx5XANE7BoDtnqq3nvDgJ8f2maA6bH+KQ5Osy2oAoGCCqGSM49AwEHoUQDQgAE//p0ub+kdCqbuoEm9oErwyNWeqvFRS6Q2kjQ2dLEfvYjha6llng42fdNZg8Yd4I+ZldR16oE2gsUTxz/pkejfA=="
+    public_key: "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEIaU7MToJm9NKp8YfGxR6r+/h4mcG7SxI8tsW8OR1A5tv/zCzVbCRRh2t87/kxnP6lAy0lkr7qYwu+ox+k3dr6w=="
+    ipv4: 172.16.0.2
+    ipv6: 2606:4700:110:897d:e787:8d29:24:6b9
+    server_name: consumer-masque.cloudflareclient.com
+    reg_token: "0b73c491-dc20-412e-89e4-7521fa070cf6"
+  - id: cmq-03
+    kind: consumer-masque
+    label: 消费者 MASQUE-03
+    enabled: true
+    device_name: MASQUE-2e5e748c
+    expire: "2027-03-16 06:48:09"
+    private_key: "MHcCAQEEILPboLjGXnVO8e2ahaSC3Ix6w5QQj67ZITZnwG501Ic8oAoGCCqGSM49AwEHoUQDQgAEy0yVqnMyArFSlwQUc2pud2sgFHTyFQcBxLROvnGw0uJwj6JtOMlbgu35JIy/K6JeUB4mFh63fFC5Bej+9sS0Ow=="
+    public_key: "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEIaU7MToJm9NKp8YfGxR6r+/h4mcG7SxI8tsW8OR1A5tv/zCzVbCRRh2t87/kxnP6lAy0lkr7qYwu+ox+k3dr6w=="
+    ipv4: 172.16.0.2
+    ipv6: 2606:4700:110:8e95:93dd:ab46:7be5:41b9
+    server_name: consumer-masque.cloudflareclient.com
+    reg_token: "e100103f-8d2b-4bc9-a4b3-5359cd7cf700"
+  
+  # 后面的团队版不可用，设备已经在cf后台删除了，仅供参考，需要自己注册自己的
+  # ---------- 团队版（Zero Trust）WireGuard ----------
+  - id: twg-01
+    kind: team-wg
+    label: 团队 WG-01
+    enabled: true
+    team: xxxx
+    device_name: WARP-e5351dc5
+    expire: "2126-12-16 05:19:07"
+    private_key: "sBK7kP5i+ZscdJcP+R3w28HwVJR5fJwqpmia4jDYJV0="
+    public_key: "bmXOC+F1FxEMF9dyiK2H5/1SUtzH0JuVo51h2wPfgyo="
+    reserved: [35, 180, 60]
+    addresses: [100.96.0.11/32, 2606:4700:cf1:1000::b/128]
+
+  # ---------- 团队版（Zero Trust）MASQUE ----------
+  - id: tmq-01
+    kind: team-masque
+    label: 团队 MASQUE-01
+    enabled: true
+    team: xxxx
+    device_name: MASQUE-5c2d5e85
+    expire: "2126-12-16 05:23:57"
+    private_key: "MHcCAQEEIFDoYCmD6Yl2rj8G0p1r+WmseKlvG6Sbmy1vbQvSSg5woAoGCCqGSM49AwEHoUQDQgAEDii4rUorrVRppDFVlr6KYlGTtW2ew+pqqtqkcQ5mF6T4oz7cyZpJfZotIC9Ns8H8sOpe1egtW13AddwQwO7mjQ=="
+    public_key: "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEIaU7MToJm9NKp8YfGxR6r+/h4mcG7SxI8tsW8OR1A5tv/zCzVbCRRh2t87/kxnP6lAy0lkr7qYwu+ox+k3dr6w=="
+    ipv4: 100.96.0.12
+    ipv6: 2606:4700:cf1:1000::c
+    server_name: zt-masque.cloudflareclient.com
+
+# ================= 数据源（按账号 kind 隔离，路径内部决定） =================
+sources:
+  # 按 kind 指定数据文件（路径相对程序目录；缺失或为空时自动回退内置 CIDR 生成）。
+  # URL 不提供任何路径参数 —— 每条请求只会读到"自己 kind"的文件与 CIDR 池，杜绝越账号。
+  # 路径写法（三种都支持，可混用）：
+  #   1) 单个文件：data/consumer-masque.csv
+  #   2) 多个文件：data/a.txt, data/b.csv（逗号或分号分隔）
+  #   3) 目录    ：data（自动收集该目录下以 kind 名开头的 .txt / .csv，如 consumer-masque.csv、
+  #                consumer-masque.txt、consumer-masque2.txt；其他 kind 的文件不会读入）
+  # 每行内容的兼容性（txt / csv 不区分，按内容识别）：
+  #   * 支持 ip:port / [ipv6]:port / ipv6:...:port / 裸 IP / [ipv6]（裸 IP 自动补齐端口：
+  #     行内另有纯数字端口列（如 IP,PORT）则用该端口，否则用该 kind 的 ports 全部补齐，
+  #     端口池取 defaults.pools[kind].ports，缺省用代码内置默认）；
+  #   * 一行可写多个端点（逗号/空白分隔）；
+  #   * 字段分隔符兼容逗号 / 分号 / 制表符 / 空白；带延迟列（如 "160 ms"）时
+  #     延迟 ≥ 500ms 或无法识别的行会被丢弃；表头、注释行（# 之后）自动跳过。
+  #   * 目录模式下文件名需含该 kind 名（如 consumer-masque.txt），或含 wg/masque 且未写另一种模式。
+  #   * 每次请求会在控制台打印 [source] 日志：实际读取了哪些文件、解析出多少端点，便于排查。
+  #   * URL 不传 ipver 时不过滤版本（文件里的 IPv4/IPv6 都会采用）；ipver=4 / 6 可强制单一版本。
+  files:
+    # 路径深浅随意（相对程序目录），文件名自解释即可；缺失或为空自动回退内置 CIDR 池
+    consumer-wg: data/consumer-wg.csv
+    consumer-masque: data/consumer-masque.txt
+    team-wg: data/team-wg.csv                 # 本文件可省略 → 团队版内置 CIDR（162.159.193.0/24）
+    team-masque: data/team-masque.txt         # 本文件可省略 → 团队版内置 CIDR（162.159.197.0/24）
+  # 内置 CIDR 随机生成参数（仅 pool 生成路径用到；URL 不提供）
+  generation:
+    ip_count: 1000          # 每次随机生成多少个 IP
+    port_count: 10          # 从该 kind 端口池中随机取多少个端口
+
+# ================= 模板（热更新） =================
+templates:
+  mihomo: templates/mihomo.yaml        # 有远程规则集（rule-providers）的模板
+  # mihomo: templates/mihomo1.yaml     # 无远程规则集（rule-providers）的模板（跟前面那个，二选一，其他地方不用改，程序自动处理）
+  clashrs: templates/clash-rs.yaml
+  meowrs: templates/meow-rs.yaml
+  singbox: templates/sing-box.json
+
+# ================= 各客户端节点上限（配置明确、可热改） =================
+limits:
+  # 分享链接型 —— 上限可以大
+  v2rayn: 300
+  v2rayng: 300
+  shadowrocket: 300
+  throne: 300
+  nekoray: 300
+  nyamebox: 300
+  sn: 100
+  hiddify: 50
+  # 完整配置型 json/yaml —— 内核负担大，上限较小
+  mihomo: 50
+  clashrs: 50
+  meowrs: 50
+  singbox: 50
+  nextbox: 50
+  rover: 50
+  veloce: 50
+  # 全局硬上限（含 mix 合计、with_wg 附加、后期链式/注入节点），该参数权限大于前面的 limits
+  max_total_nodes: 150

@@ -1,27 +1,45 @@
 [package]
-name = "actix-warp-subconverter"
-version = "0.1.0"
-edition = "2021"
+name = "cfwarp-converter-rs"
+version = "3.0.0"
+edition = "2024"
+description = "WARP (WireGuard/MASQUE) 订阅转换服务：消费者/团队(Zero Trust) × wg/masque → 多客户端订阅"
 
 [dependencies]
-actix-web = "4.8.0"
+actix-web = { version = "4", features = ["rustls-0_23"] }
+# 本地 HTTPS：自签名证书生成（ring 后端，与 rustls 共用，无需 NASM/CMake）
+rcgen = { version = "0.14", features = ["x509-parser"] }
+rustls-pemfile = "2"
 serde_urlencoded = "0.7.1"
 serde = { version = "1.0", features = ["derive"] }
-serde_yaml = "0.9.34"
-serde_json = "1.0.120"
-rand = "0.8.5"
-ipnetwork = "0.20.0"
-base64 = "0.13"
-urlencoding = "2.1.3"
-regex = "1.10.5"
+# serde_yaml 0.9 官方已 deprecated，改用其社区续作 serde_norway（API 兼容、零额外依赖）
+serde_norway = "0.9.42"
+serde_json = "1.0"
+rand = "0.10"
+ipnetwork = "0.22"
+base64 = "0.23"
+regex = "1.13"
 encoding = "0.2.33"
-local-ip-address = "0.6.1"
-flate2 = "1.0.32"
-
-# [[bin]]
-# name = "sn"
-# path = "test/sn_wireguard.rs"
-
-# [[bin]]
-# name = "vec"
-# path = "test/vec_to_base64.rs"
+local-ip-address = "0.6"
+flate2 = "1.1"
+# AmneziaWG 随机参数 i1（QUIC Initial 拟真包）所需（已升级到 RustCrypto 0.11 世代：与 actix-http 内的 sha1 0.11 共享 digest 0.11，消除原先 digest 0.10/0.11 双版本分支）
+aes-gcm = "0.11.1"
+aes = "0.9.4"
+hmac = "0.13.0"
+sha2 = "0.11.3"
+# MASQUE 证书指纹 QUIC(h3) 抓取（ring provider，避免 aws-lc-rs 的 NASM/CMake 依赖）
+quinn = { version = "0.11", default-features = false, features = [
+    "log",
+    "runtime-tokio",
+    "rustls-ring",
+] }
+rustls = { version = "0.23", default-features = false, features = [
+    "logging",
+    "ring",
+    "std",
+    "tls12",
+] }
+tokio = { version = "1", features = ["time"], default-features = false }
+# Windows 系统 TLS 栈（schannel）：vpngate.net 服务器极老派，只支持 TLS1.2 的 CBC 老套件（python/curl 实测协商 ECDHE-RSA-AES256-SHA384 = CBC），rustls(ring) 出于
+# 安全立场不实现 CBC → 与 vpngate 零共同套件 → 服务器直接断连（无 alert，表现为"unexpected end of file"）。schannel 与 curl/浏览器同源，含 CBC，实测可握手。
+[target.'cfg(windows)'.dependencies]
+native-tls = "0.2"

@@ -1,71 +1,238 @@
-软件功能：WARP 转换为 Clash、NekoBox、Hiddify-next、v2rayN/v2rayNG、GUI for SingBox 客户端的订阅!
+__EXE_NAME__ (WireGuard/MASQUE) 订阅转换服务
+════════════════════════════════════
 
-web服务地址：http://127.0.0.1:18081
+把 Cloudflare WARP 的 WireGuard / MASQUE 两种传输，转换为第三方代理软件的分享链接或配置；支持消费者版 / 团队版（Zero Trust）四类账号随机池。
 
-订阅地址格式：
-http://127.0.0.1:18081/sub?target=[clash,nekoray/nekobox,hiddify,v2ray/v2rayn/wireguard,singbox,sn]&ipcount=[1..?]&portcount=[1..54]&nodecount=[1..?]&mtu=[1280..1500]&loc=[gb,us]&iptype=[4,6]&fake_packets=?&fake_packets_size=?&fake_packets_delay=?&filedata=[true,false]?&iptype=[4,6]
+Web 服务地址：http://127.0.0.1:18081（实际以配置文件 server.host / server.port 为准）
 
-target：要转换为的目标客户端（必须的），其它参数为可选参数；
-ipCount: 从内置的CIDRs段中，选择随机生成多少个IP；
-portCount：从WARP支持的54个UDP端口中，选择随机多个端口；
-nodeCount：您想要生成多少个节点(最多节点数)；
-     wireguard/v2ray默认300个
-     nekoray默认300个（Nekobox for PC）
-     sn默认300个（Nekobox for Android）
-     clash默认200个
-     hiddify默认200个，hiddify+detour默认100个（nodeCount * 2）
-     singbox默认100个
-mtu：修改WireGuard节点的MTU值；
-iptype：选择IPV4地址为wireguard的端点，还是选择IPv6地址为wireguard的端点？默认是IPv4地址；
-loc：选择哪组CIDRs段(gb/us)的IP;
-     loc=gb：指 188.114.96.0/24,188.114.97.0/24,188.114.98.0/24,188.114.99.0/24 的IP段；
-     loc=us：指 162.159.192.0/24,162.159.193.0/24,162.159.195.0/24 的IP段;
-filedata: filedata=1/ture,表示使用WARP优选的CSV文件数据。
+本地 HTTPS（可选，见 config.yaml 的 server.tls / server.tls_port）：
+  开启后会在另一个端口（默认 18443）同时提供 HTTPS。首次启动自动生成本地 CA；各设备访问 http://127.0.0.1:18081/ca.cer 下载证书，导入“受信任的根证书颁发机构”后即可正常拉取 https 订阅；
+  不导入则需在客户端关闭证书校验（skip-cert-verify）。访问地址不在证书 SAN 内时，把它加到 server.tls_sans。跨设备存在证书安装问题，只推荐同一设备中使用(windows)。
 
-订阅示例：
-http://127.0.0.1:18081/sub?target=v2ray
-http://127.0.0.1:18081/sub?target=singbox
-http://127.0.0.1:18081/sub?target=nekoray
-http://127.0.0.1:18081/sub?target=clash
-http://127.0.0.1:18081/sub?target=hiddify
-http://127.0.0.1:18081/sub?target=sn
+════════════════ 订阅地址格式 ════════════════
 
-http://127.0.0.1:18081/sub?target=v2ray&nodecount=1000
-http://127.0.0.1:18081/sub?target=wireguard&iptype=6
-http://127.0.0.1:18081/sub?target=clash&iptype=6
+http://127.0.0.1:18081/sub?target=[...]&protocol=[...]&mode=[...]&nodecount=[...]
+    &no_ipv6=[...]&filedata=[...]&ipver=[...]&chain=[...]&combo=[...]&endpoint=[...]
+    &amnezia=[...]&cert_sha=[...]&with_wg=[...]
 
-http://127.0.0.1:18081/sub?target=clash&loc=us
-http://127.0.0.1:18081/sub?target=nekobox&loc=gb
-http://127.0.0.1:18081/sub?target=wireguard&loc=us
-http://127.0.0.1:18081/sub?target=clash&filedata=1
+target（必填）目标客户端：
+  mihomo/clash      mihomo (clash.meta) 完整配置 yaml
+  clashrs/clash-rs  clash-rs 完整配置 yaml（仅 wg）
+  meowrs/meow-rs    meow-rs 完整配置 yaml（wg + masque；暂不支持 AmneziaWG）
+  singbox/sing-box  sing-box 完整配置 json（sing-box 仅 wg；lx 支持 masque）
+  nextbox/next-box  NextBox / NextBox-Android 纯 outbounds json 配置（wg + masque；暂不支持 AmneziaWG；masque 为 NextBox-core 的 masque-client，默认 H3）
+  rover/rover-desktop  Rover 桌面端纯 outbounds json（仅 wg；legacy wireguard outbound，需 sing-box ≤1.12.16 且启动内核时设置 ENABLE_DEPRECATED_WIREGUARD_OUTBOUND=true；无需改 Rover 源码，TUN/RoverService 需系统环境变量并重启服务；不支持 masque/AmneziaWG）
+  veloce/veloce-desktop  Veloce-Desktop 纯 endpoints json（仅 wg/AmneziaWG；不支持 masque）
+  hiddify           Hiddify 分享链接（wg:// awg:// masque://）
+  throne            Throne 分享链接（wg:// 与 throne://add/）
+  v2rayn            v2rayN PC 端（wireguard:// 与 v2rayn://masque/）；别名 v2ray/wireguard
+  v2rayng           v2rayNG 安卓端（wireguard:// 与 masque://）
+                    注意：masque:// 需要 v2rayNG v2.4.0+；旧版本只能导入 wireguard:// —— 本 URL 加 &protocol=wg 即可；
+                    masque:// 的 dns 取 defaults.dns（与 wg 链接同源），可在配置中热改
+  shadowrocket      iOS 小火箭（Apple，未测试）：wg:// 与 masque://（H3 默认）；整份订阅正文为标准 Base64（别名 shadowrocket_ipa）
+                    wg 支持 AmneziaWG（obfs=amneziawg / obfsParam）；masque 不需要 cert_sha 指纹，sni/uri 按小火箭导入格式生成
+  shadowrocket_apk  Pawdroid 安卓小火箭：复用 v2rayNG 的 wireguard://，目前仅 wg（masque 预留空位，暂不支持）
+  shadowrocket_pc   Pawdroid 桌面小火箭（Windows/macOS/Linux）：同 shadowrocket_apk，目前仅 wg
+  nekoray/nekobox   NekoBox for PC（nekoray://custom#，仅 wg）
+  nyamebox          NyameBox（nekoray://wireguard#；amnezia 时 wg://，仅 wg）
+  sn                Android NekoBox / NekoPro（wg → sn://wg?；masque → sn://masque?）
+                    注意：正文不注入 “# 提示” 注释行（NekoBox 逐行导入会失败），数据源回退 / 账号过期等提示只在服务端日志（[notice]）中显示
 
-注意：loc参数与filedata=1的参数(使用文件里面的优选IP)不能同时使用，同时使用会忽略loc参数。
+protocol  节点协议：wg | mq/masque | mix（默认取 defaults.protocol，当前 mix = wg+masque 对半混合）；
+          仅支持 wg 的目标（clashrs/nekoray/nyamebox/rover/veloce），无参数请求时自动回退 wg；amneziaWG 协议不在这里指定，而是在本 URL 加 &amnezia=random 或热改 yaml 配置文件 defaults.amnezia 中的默认值，如 amnezia: random
+mode      账号版本：consumer（默认）| team —— 团队版（Zero Trust）账号在 team 池随机
+nodecount 节点数（别名 node_count / limit；默认 = limits 中该 target 的上限，超出上限返回 400）
+no_ipv6   1/true/on = 剔除 IPv6 节点并自动向后补足
+filedata  数据源开关：1/on = 强制优选文件；0/off = 强制内置 CIDR 池；auto（默认）= 文件优先，缺失回退内置池
+ipver     端点 IP 版本：不传时用 defaults.ipver（默认 all，不区分）；URL 可覆盖：all（IPv4/IPv6 都采用）| 4 仅 IPv4 | 6 仅 IPv6（ipver=6 且 IPv6 池悬空时自动回退 v4 并提示）
+chain     链式代理开关（默认 off）：off 维持该 target 的分享链接/普通配置；on 走链式配置型输出 —— mihomo→YAML、singbox→JSON；hiddify 不支持链式（hiddify 请用 chain=off 的分享链接，或改用 target=singbox）
+combo     链式组合（仅 chain=on 生效，默认 wg-wg）：
+          wg-wg | masque-masque | wg-masque | masque-wg（WARP 内部双层）
+          ovpn-wg | ovpn-masque（外层 OpenVPN，经内层 wg/masque 拨号）
+          同一协议双层（wg-wg / masque-masque）自动取不同私钥的两个账号
+endpoint  端点模式（仅 chain=on 生效，默认 same）：same = 内层外层共用同一 ip:port；different = 各取不同 ip:port（端口允许相同）。仅控制 wg/masque，与 OpenVPN 无关
+amnezia   AmneziaWG（仅 wg）：off | random（每节点随机一套）| 固定参数串（需 URL 编码）
+cert_sha  MASQUE 证书指纹（64 位 hex，仅 v2rayn/v2rayng 的 masque）：未传时读缓存，过期/缺失自动 QUIC(h3) 在线抓取并批量刷新 defaults.cert_sha 里全部 SNI；抓取失败按 fail_policy 降级（默认 stale：沿用旧值/空值，提示中注明指纹状态），感觉这个值是固定的，不是7天有效期
+with_wg   仅 protocol=masque：追加 N 个 wg 节点
 
+示例（把 127.0.0.1:18081 换成实际地址）：
+  ── 2dust / v2ray 系（分享链接，不支持 AmneziaWG）──
+  http://127.0.0.1:18081/sub?target=v2rayn                                      v2rayN 客户端的订阅
+  http://127.0.0.1:18081/sub?target=v2rayn&protocol=wg
+  http://127.0.0.1:18081/sub?target=v2rayn&protocol=masque                      v2rayN 的 MASQUE(自动抓取证书指纹，需 v8.0.0+ 版本)
+  http://127.0.0.1:18081/sub?target=v2rayng                                     v2rayNG 客户端的订阅
+  http://127.0.0.1:18081/sub?target=v2rayng&protocol=wg
+  http://127.0.0.1:18081/sub?target=v2rayng&protocol=masque                     v2rayNG 的 MASQUE(需 v2.4.0+ 版本)
+  http://127.0.0.1:18081/sub?target=v2rayng&protocol=masque&cert_sha=<64位hex>  手动指定证书指纹(仅 v2rayn/v2rayng 生效)
 
-Hiddify相关参数：
+  ── shadowrocket 小火箭（分享链接，区分平台）──
+  http://127.0.0.1:18081/sub?target=shadowrocket                                iOS 小火箭（=shadowrocket_ipa）wg + masque（默认不加混淆） 未测试
+  http://127.0.0.1:18081/sub?target=shadowrocket&protocol=wg                    iOS 小火箭（=shadowrocket_ipa）普通 wg（默认不加混淆）
+  http://127.0.0.1:18081/sub?target=shadowrocket&protocol=wg&amnezia=random     iOS 小火箭 wg + AmneziaWG 混淆（不加 amnezia 参数即为普通 wg）
+  http://127.0.0.1:18081/sub?target=shadowrocket&protocol=masque                iOS 小火箭 MASQUE（H3 默认；整份订阅为 Base64）
+  http://127.0.0.1:18081/sub?target=shadowrocket&amnezia=random                 iOS 小火箭 awg + masque
+  http://127.0.0.1:18081/sub?target=shadowrocket_apk&protocol=wg                Pawdroid 安卓小火箭（目前仅 wg）
+  http://127.0.0.1:18081/sub?target=shadowrocket_pc&protocol=wg                 Pawdroid 桌面小火箭（Windows/macOS/Linux，目前仅 wg，订阅内容跟上面的安卓端通用）
 
-【1】启用detour字段（detour=[1/true/on]，记住数字1或true即可）
-http://127.0.0.1:18081/sub?target=hiddify&detour=1
-http://127.0.0.1:18081/sub?target=hiddify&detour=1&loc=gb
-http://127.0.0.1:18081/sub?target=hiddify&detour=1&loc=us
+  ── Throne 分享链接型 ──
+  http://127.0.0.1:18081/sub?target=throne                                      Throne(消费者 mix)
+  http://127.0.0.1:18081/sub?target=throne&protocol=wg
+  http://127.0.0.1:18081/sub?target=throne&protocol=wg&amnezia=random
+  http://127.0.0.1:18081/sub?target=throne&protocol=masque
+  http://127.0.0.1:18081/sub?target=throne&amnezia=random                       awg + masque
 
-【2】修改字段 fake_packets、fake_packets_size、fake_packets_delay 的值（如果网络无法连接，网速慢，可以尝试修改这些参数）
-http://127.0.0.1:18081/sub?target=hiddify&fake_packets_delay=10-100
-http://127.0.0.1:18081/sub?target=hiddify&fake_packets=10-20&fake_packets_delay=30-200
-http://127.0.0.1:18081/sub?target=hiddify&detour=1&loc=us&fake_packets=10-20&fake_packets_delay=30-200
+  ── Hiddify 分享链接型 ──
+  http://127.0.0.1:18081/sub?target=hiddify
+  http://127.0.0.1:18081/sub?target=hiddify&protocol=wg
+  http://127.0.0.1:18081/sub?target=hiddify&protocol=wg&amnezia=random
+  http://127.0.0.1:18081/sub?target=hiddify&protocol=masque
+  http://127.0.0.1:18081/sub?target=hiddify&amnezia=random                      awg + masque
 
+  ── nekoray 系: PC NekoBox / NyameBox 分享链接型 ──
+  http://127.0.0.1:18081/sub?target=nekoray                                     NekoBox(仅 wg)
+  http://127.0.0.1:18081/sub?target=nekoray&protocol=wg                         NekoBox(仅 wg)
+  http://127.0.0.1:18081/sub?target=nyamebox
+  http://127.0.0.1:18081/sub?target=nyamebox&protocol=wg
+  http://127.0.0.1:18081/sub?target=nyamebox&amnezia=random                     NyameBox(仅 wg；amnezia 时 wg:// 长键名)
 
-使用WARP优选的CSV文件数据，制作订阅链接：
-【1】将优选IP的文件(txt、csv文件)放到data文件夹中，文件名称随意。
-【2】打开本地web服务(您能看到这个页面就是打开了本地web服务)，在目标客户端的订阅地址中添加参数 filedata=[1/true/on]，记住数字1即可)
-http://127.0.0.1:18081/sub?target=v2ray&filedata=1
-http://127.0.0.1:18081/sub?target=nekoray&filedata=1
-http://127.0.0.1:18081/sub?target=clash&filedata=1
-http://127.0.0.1:18081/sub?target=hiddify&filedata=1
+  ── nekoray 系: Android NekoBox / NekoPro 分享链接型 ──
+  http://127.0.0.1:18081/sub?target=sn                                          NekoPro(mix)
+  http://127.0.0.1:18081/sub?target=sn&protocol=wg                              Android NekoBox / NekoPro(仅 wg)
+  http://127.0.0.1:18081/sub?target=sn&protocol=masque                          NekoPro(仅 masque)
+  
+  ── mihomo（完整配置，wg/masque 全支持）──
+  http://127.0.0.1:18081/sub?target=mihomo                                      消费者 mix 默认(包括wg和masque)
+  http://127.0.0.1:18081/sub?target=mihomo&protocol=wg                          消费者 wg
+  http://127.0.0.1:18081/sub?target=mihomo&protocol=wg&amnezia=random           消费者 wg + amnezia
+  http://127.0.0.1:18081/sub?target=mihomo&protocol=masque                      消费者 masque
+  http://127.0.0.1:18081/sub?target=mihomo&amnezia=random                       awg + masque
+  
+  ── sing-box(-lx)（完整配置，wg/masque 看核心支持）──
+  http://127.0.0.1:18081/sub?target=singbox
+  http://127.0.0.1:18081/sub?target=singbox&protocol=wg                         sing-box(官方核心仅 wg)
+  http://127.0.0.1:18081/sub?target=singbox&protocol=wg&amnezia=random
+  http://127.0.0.1:18081/sub?target=singbox&protocol=masque
+  http://127.0.0.1:18081/sub?target=singbox&amnezia=random                      awg + masque
+  
+   ── 旧版 sing-box outbounds 形式（仅节点列表，wg/masque 看客户端支持）──
+  http://127.0.0.1:18081/sub?target=outbounds                                   NextBox、karing 等旧版sing-box outbounds wg的
+  http://127.0.0.1:18081/sub?target=outbounds&protocol=wg                       
+  http://127.0.0.1:18081/sub?target=nextbox                                     NextBox(wg + masque => outbounds)
+  http://127.0.0.1:18081/sub?target=nextbox&protocol=wg
+  http://127.0.0.1:18081/sub?target=nextbox&protocol=masque
 
+  ── Rover / Veloce-Desktop（纯节点 JSON，仅 wg）──
+  http://127.0.0.1:18081/sub?target=rover&protocol=wg                           Rover（legacy wireguard outbound，经测试v1.0.12，需替换原核心为 sing-box ≤1.12.16，
+                                                                                且 PowerShell 运行 `$env:ENABLE_DEPRECATED_WIREGUARD_OUTBOUND="true"; .\Rover.exe` 启动图形界面）
+  http://127.0.0.1:18081/sub?target=veloce&protocol=wg                          Veloce-Desktop（wireguard endpoint）
+  http://127.0.0.1:18081/sub?target=veloce&protocol=wg&amnezia=random           Veloce-Desktop（awg endpoint）
 
-使用注意：
-【1】支持热更新，不需要重启服务，也就是，web服务一直打开，优选IP后，更新订阅就能使用新优选的IP。
-【2】"ips-v"开头的文件被忽略了，比如：ips-v4.txt、ips-v6.txt，可以放心地将WARP优选IP的程序放到这个data文件夹里面，随时优选IP。
-【3】默认使用读取到的前300个IP:PORT，如果文件不存在、数据为空，则使用内置CIDRs段中生成的随机IP:PORT。
-【4】一定要记住：使用文件的优选IP数据，数据格式必须含IP:PORT格式的数据，才能被正则匹配到，否则读取不到数据，反而使用内置CIDRs段中生成的随机IP:PORT。
+  ── clash-rs 和 meow-rs 小众内核（完整配置）──
+  http://127.0.0.1:18081/sub?target=clashrs                                     clash-rs(仅 wg)
+  http://127.0.0.1:18081/sub?target=meowrs                                      meow-rs(wg + masque)
+  http://127.0.0.1:18081/sub?target=meowrs&protocol=wg
+  http://127.0.0.1:18081/sub?target=meowrs&protocol=masque
+
+  ── 通用参数组合 ──
+  http://127.0.0.1:18081/sub?target=v2rayn&no_ipv6=1                            剔除 IPv6 节点并自动向后补足
+  http://127.0.0.1:18081/sub?target=v2rayn&nodecount=5                          自定义节点数(默认=上限，超出返回 400)
+  http://127.0.0.1:18081/sub?target=v2rayn&mode=team                            团队版账号
+  http://127.0.0.1:18081/sub?target=v2rayn&filedata=1                           强制读优选文件
+  http://127.0.0.1:18081/sub?target=v2rayn&ipver=4                              使用 IPv4 的IP
+
+链式（chain=on，配置型输出，仅 mihomo / singbox）：
+  http://127.0.0.1:18081/sub?target=mihomo&chain=on&combo=wg-wg
+  http://127.0.0.1:18081/sub?target=mihomo&chain=on&combo=wg-wg&endpoint=different
+  http://127.0.0.1:18081/sub?target=mihomo&chain=on&combo=wg-masque
+  http://127.0.0.1:18081/sub?target=mihomo&chain=on&combo=masque-wg
+  http://127.0.0.1:18081/sub?target=mihomo&chain=on&combo=masque-masque
+  http://127.0.0.1:18081/sub?target=mihomo&chain=on&combo=masque-masque&endpoint=different
+  ————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+  http://127.0.0.1:18081/sub?target=mihomo&chain=on&combo=ovpn-wg                       外层 OpenVPN、经 wg 拨号
+  http://127.0.0.1:18081/sub?target=mihomo&chain=on&combo=ovpn-wg&amnezia=random        外层 OpenVPN、经 awg 拨号
+  http://127.0.0.1:18081/sub?target=mihomo&chain=on&combo=ovpn-masque                   外层 OpenVPN、经 masque 拨号
+  ====================================================================================================================
+  http://127.0.0.1:18081/sub?target=singbox&chain=on&combo=wg-wg
+  http://127.0.0.1:18081/sub?target=singbox&chain=on&combo=wg-wg&mode=team
+  http://127.0.0.1:18081/sub?target=singbox&chain=on&combo=wg-wg&endpoint=different
+  http://127.0.0.1:18081/sub?target=singbox&chain=on&combo=wg-masque
+  http://127.0.0.1:18081/sub?target=singbox&chain=on&combo=masque-wg
+  http://127.0.0.1:18081/sub?target=singbox&chain=on&combo=masque-masque
+  http://127.0.0.1:18081/sub?target=singbox&chain=on&combo=masque-masque&endpoint=different
+  ————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+  http://127.0.0.1:18081/sub?target=singbox&chain=on&combo=ovpn-wg                       外层 OpenVPN、经 wg 拨号
+  http://127.0.0.1:18081/sub?target=singbox&chain=on&combo=ovpn-wg&amnezia=random        外层 OpenVPN、经 awg 拨号
+  http://127.0.0.1:18081/sub?target=singbox&chain=on&combo=ovpn-masque                   外层 OpenVPN、经 masque 拨号
+
+  命名：内层保持【序号】ip(port)，外层（带 detour/dialer-proxy）名称后加 🔗；
+  分组：模板 include-all 会被显式化 —— select 只放链式出口（手动选择），url-test 等自动组只放直连内层，自动测速不会经链路，避免环路与逻辑混乱。
+  注意：OpenVPN订阅的，文件+内存缓存、SWR（有缓存先返回，过期后台单飞刷新，内容未变只更新 checked_at 不重写文件）、冷启动串行抓取、启动后台预热，故订阅可能慢一步获取最新的内容，需要拉取两次（看控制台出现新的日志：`[http] 已接收 xxxxxxxx bytes...`，说明不是最新的，它在下载最新的，等一段时间，重新订阅内容，即最新）
+
+════════════════ 账号注册（register 子命令） ════════════════
+
+每次执行只注册四类账号中的一类，成功后追加到配置文件的 accounts（配置文件 = config.yaml.user 存在时优先，否则 config.yaml；下同）：
+
+  __EXE_NAME__ register --kind consumer-wg                   消费者 WireGuard
+  __EXE_NAME__ register --kind consumer-masque               消费者 MASQUE
+  __EXE_NAME__ register --kind team-wg --team <my-org>       团队 WireGuard
+  __EXE_NAME__ register --kind team-masque --team <my-org>   团队 MASQUE
+
+等价写法：register --kind consumer|team --protocol wg|masque [--team my-org]
+可选：--config <PATH>（默认 = 实际生效的配置文件）、--device-name <NAME>、
+      --show（打印写入块）
+不传类型且处于交互终端时进入菜单；无参数且非交互环境直接报错。
+
+团队版凭证（优先级：命令行 > 环境变量 > 交互粘贴；均不写入配置文件）：
+  CF_CLIENT_ID / CF_CLIENT_SECRET                                     Access Service Token（长期密钥，推荐）
+  CF_ACCESS_JWT                                                       （优先级高与长期密钥）短时效 Access JWT，或交互粘贴回调地址
+  对应参数：--access-client-id / --access-client-secret / --access-jwt
+
+Windows 临时设置（PowerShell）：
+  $env:CF_CLIENT_ID="..."; $env:CF_CLIENT_SECRET="..."
+  # 或： $env:CF_ACCESS_JWT="com.cloudflare.warp://<team>.cloudflareaccess.com/auth?token=..."
+
+写入约定：只向 accounts 插入新条目，不改写/删除已有账号与注释；同类型追加在该类型最后一个账号之后，缺类型时按 consumer-wg → consumer-masque → team-wg → team-masque 顺序插入；写入前做 YAML 校验；保存后主服务热更新，无需重启。
+
+注册模式（defaults.register_mode，仅消费者版）：
+  reuse（默认）  串行链式：用同类型最后一个可用账号的 reg_token 名下注册新设备，新账号接在链尾（用1注册2、用2注册3……）；4xx 失败时在源账号 reg_token 行尾备注“不再尝试”并回退全新注册，新条目保存自己的 token 供下次复用
+  fill          填满再换：从配置中第一个可用账号起从上往下逐个探测，把该账号的设备位（1.1.1.1 单账号理论额外再挂 5 台）用满、4xx 备注后才轮到下一个；网络/限流类错误停止探测直接回退全新注册
+  fresh         每次全新注册，token 用完即丢（不写入配置）
+
+════════════════ 已废弃的 URL 参数（不再解析） ════════════════
+
+mtu        → defaults.mtu（按 wg/masque 区分预设）
+loc        → 消费者池已合并全部 CIDR 段
+ipcount / portcount → sources.generation
+fake_packets / fake_packets_size / fake_packets_delay → 已废弃
+             （hiddify 为纯分享链接，不再支持 fake_*）
+account    → mode + 账号随机池（固定账号 = 其余账号 enabled: false）
+detour     → 更名 chain
+iptype     → 更名 ipver
+
+════════════════ 配置与热更新 ════════════════
+
+配置文件（config.yaml.user 存在时优先，否则 config.yaml）存放账号池 / 数据源 / 上限 / 默认值；templates/（mihomo / clash-rs / sing-box 模板）与之相同 —— 全部 mtime 热更新：修改保存即生效，无需重启主程序。
+
+四类账号（accounts.kind）：consumer-wg / consumer-masque / team-wg / team-masque；
+同一类可挂多账号，URL 在 enabled=true 且未过期的账号中随机选取；
+每个账号含 expire 有效期字段（本机时区，register 注册后自动追加）。
+过期处理：程序在启动/热加载时校验 expire，已过期的启用账号会被就地改成 enabled: false，并在输出首行与日志中提示（仅提示“仍处于启用状态但已过期”的账号；已经 enabled: false 的账号不再重复提示，重启/再次请求也不会打扰）。
+续期或重新注册后把该账号的 enabled 改回 true 即可。expire 留空/写错 = 不判过期。账号池因过期而变空时，错误信息会说明具体是哪个 kind、哪些账号已过期。
+
+数据源三级优先：URL filedata 开关 → sources.files[账号kind]（路径内部决定，按 kind 分目录隔离，杜绝越账号）→ 内置 CIDR×端口池随机生成。内置池（src/core/pool.rs 硬编码；defaults.pools 可按 kind 整池覆盖）：
+  consumer-wg      162.159.192/195.0/24、188.114.96~99.0/24 × 54 端口
+                   IPv6: 2606:4700:d0/d1::/48（段内随机）
+  consumer-masque  162.159.198/199.0/24 × 443/500/1701/4500/4443/8443/8095
+                   IPv6: 2606:4700:103::/48（主机位固定 .1/.2）
+  team-wg (ZT)     162.159.193.0/24 × 2408/500/1701/4500 （发现可以用 consumer-wg 的端口）
+                   IPv6: 2606:4700:100::/48（段内随机）
+  team-masque (ZT) 162.159.197.0/24 × 443/500/1701/4500/4443/8443/8095
+                   IPv6: 2606:4700:102::/48（主机位固定 .1/.2）
+  ipver=6 且池空时自动回退 v4 并提示; ipv6 没有测试, 不保证可用。
+
+其它路由：/health 健康检查。
+register 子命令已实现账号注册（见上文“账号注册”）；
+链式代理组合已实现（chain=on，见上文 combo/endpoint）；
+OpenVPN(VPN Gate) 以 ovpn-wg / ovpn-masque 组合参与链式。
+
+多账号说明：URL 不指定账号 —— 每个节点端点独立随机从对应 kind 的启用池中抽取账号（同批节点的私钥/地址会混用池内多个账号）；固定某账号 = 其余 enabled: false。
