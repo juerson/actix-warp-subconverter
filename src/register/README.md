@@ -13,38 +13,38 @@
 
 ```bash
 # 消费者版（无需 Access 凭证）
-actix-warp-subconverter register --kind consumer-wg
-actix-warp-subconverter register --kind consumer-masque
+cfwarp-converter-rs register --kind consumer-wg
+cfwarp-converter-rs register --kind consumer-masque
 
 # 团队版（需要 Zero Trust 团队名 + Access 凭证）
-actix-warp-subconverter register --kind team-wg --team <my-org>
-actix-warp-subconverter register --kind team-masque --team <my-org>
+cfwarp-converter-rs register --kind team-wg --team <my-org>
+cfwarp-converter-rs register --kind team-masque --team <my-org>
 
 # 团队版（传临时 token 值或回调地址给 --access-jwt）
-actix-warp-subconverter register --kind team-wg --team <my-org> --access-jwt <浏览器获取到的token值>
-actix-warp-subconverter register --kind team-masque --team <my-org> --access-jwt <浏览器获取到的token值>
+cfwarp-converter-rs register --kind team-wg --team <my-org> --access-jwt <浏览器获取到的token值>
+cfwarp-converter-rs register --kind team-masque --team <my-org> --access-jwt <浏览器获取到的token值>
 
 # 兼容规划中的写法（不管它）
-actix-warp-subconverter register --kind consumer --protocol wg
-actix-warp-subconverter register --kind team --protocol masque --team <my-org>
+cfwarp-converter-rs register --kind consumer --protocol wg
+cfwarp-converter-rs register --kind team --protocol masque --team <my-org>
 ```
 
 传临时 token 值或回调地址示例（真实有效期几十秒至两分钟）
 
 ```cmd
 方法1、直接贴回调地址（com.cloudflare.warp://<team>...）
-actix-warp-subconverter register --kind team-wg --team 团队名 --access-jwt com.cloudflare.warp://<my-org>.cloudflareaccess.com/auth?token=eyJh......
-actix-warp-subconverter register --kind team-masque --team 团队名 --access-jwt com.cloudflare.warp://<my-org>.cloudflareaccess.com/auth?token=eyJh......
+cfwarp-converter-rs register --kind team-wg --team 团队名 --access-jwt com.cloudflare.warp://<my-org>.cloudflareaccess.com/auth?token=eyJh......
+cfwarp-converter-rs register --kind team-masque --team 团队名 --access-jwt com.cloudflare.warp://<my-org>.cloudflareaccess.com/auth?token=eyJh......
 
 方法2、直接贴裸 JWT（eyJ...）
-actix-warp-subconverter register --kind team-wg --team 团队名 --access-jwt eyJhbGciOiJSUzI1NiIsImtp......
-actix-warp-subconverter register --kind team-masque --team 团队名 --access-jwt eyJhbGciOiJSUzI1NiIsImtp......
+cfwarp-converter-rs register --kind team-wg --team 团队名 --access-jwt eyJhbGciOiJSUzI1NiIsImtp......
+cfwarp-converter-rs register --kind team-masque --team 团队名 --access-jwt eyJhbGciOiJSUzI1NiIsImtp......
 
 方法3、组合命令（设环境变量CF_ACCESS_JWT，加执行注册命令）
 set CF_ACCESS_JWT=eyJ...
 set CF_ACCESS_JWT=com.cloudflare.warp://<team>.cloudflareaccess.com/auth?token=eyJ...
-actix-warp-subconverter register --kind team-wg --team 团队名
-actix-warp-subconverter register --kind team-masque --team 团队名
+cfwarp-converter-rs register --kind team-wg --team 团队名
+cfwarp-converter-rs register --kind team-masque --team 团队名
 
 方法4、交互粘贴(先执行`set CF_ACCESS_JWT=` 清空设置的值，避免读取它的值，导致进不去交互逻辑)
 cargo run register --kind team-wg --team 团队名

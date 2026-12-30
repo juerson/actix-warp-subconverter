@@ -64,5 +64,5 @@
 ## 构建
 
 ```
-cargo build --release   # target/release/actix-warp-subconverter.exe
+cargo build --release   # target/release/cfwarp-converter-rs.exe
 ```

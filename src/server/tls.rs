@@ -52,7 +52,7 @@ pub fn server_config(
             &ca_key_path,
             &wanted_sans,
         )?;
-        let _ = fs::write(&marker, b"managed by actix-warp-subconverter\n");
+        let _ = fs::write(&marker, b"managed by cfwarp-converter-rs\n");
         let _ = fs::write(&sans_file, sans_text);
         println!("[tls] 已生成本地 HTTPS 证书: {}", cert_path.display());
         println!("[tls] 私钥文件:               {}", key_path.display());
@@ -89,7 +89,7 @@ fn generate_ca(ca_cert_path: &Path, ca_key_path: &Path) -> Result<(), String> {
         .map_err(|e| format!("构造 CA 参数失败: {e}"))?;
     params
         .distinguished_name
-        .push(DnType::CommonName, "actix-warp-subconverter Local CA");
+        .push(DnType::CommonName, "cfwarp-converter-rs Local CA");
     params.is_ca = IsCa::Ca(BasicConstraints::Unconstrained);
     params.key_usages = vec![KeyUsagePurpose::KeyCertSign, KeyUsagePurpose::CrlSign];
 
@@ -131,7 +131,7 @@ fn generate_server_cert(
         CertificateParams::new(sans.to_vec()).map_err(|e| format!("构造证书参数失败: {e}"))?;
     params
         .distinguished_name
-        .push(DnType::CommonName, "actix-warp-subconverter");
+        .push(DnType::CommonName, "cfwarp-converter-rs");
     params.key_usages = vec![
         KeyUsagePurpose::DigitalSignature,
         KeyUsagePurpose::KeyEncipherment,

@@ -41,7 +41,7 @@ pub async fn ca_cer(state: web::Data<AppState>) -> HttpResponse {
             .content_type("application/x-x509-ca-cert")
             .insert_header((
                 "Content-Disposition",
-                "attachment; filename=\"actix-warp-subconverter-ca.cer\"",
+                "attachment; filename=\"cfwarp-converter-rs-ca.cer\"",
             ))
             .body(bytes),
         Err(_) => HttpResponse::NotFound()
