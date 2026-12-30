@@ -1,1 +1,14 @@
 /target
+*.user
+.*
+*副本*
+*copy*
+*书*
+*单*
+*.7z
+*.zip
+*.rardata/tls/
+# 手动安装的自签证书(用于https://)
+data/tls/
+temp/
+data/openvpn-cache.json
