@@ -73,7 +73,7 @@ ROWS: list[Row] = [
     Row(
         "target=singbox/sing-box/sing-box-lx",
         BLUE,
-        ("JSON 完整配置(sing-box(-lx))", "endpoints (a)wg | outbounds masque"),
+        ("JSON 完整配置(sing-box(-lx))", "endpoints wireguard + masque-client"),
         (
             "sing-box SFA / SFW (@SagerNet/sing-box)",
             "sing-box-lx SFA / SFW (@megapro17/sing-box-lx-clients)",
