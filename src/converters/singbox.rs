@@ -1,8 +1,7 @@
 //! sing-box：wg/masque/mix → 完整配置。
 //!
-//! wg → endpoints（type=wireguard，带 amnezia 字段）；masque → outbounds
-//! （type=masque）；模板 {all} 占位替换；链式输出（chain=on）由 `chain::render`
-//! 单独渲染，这里只处理普通节点。
+//! wg/masque → endpoints（type=wireguard / masque-client）；模板 {all} 占位
+//! 替换；链式输出（chain=on）由 `chain::render` 单独渲染，这里只处理普通节点。
 
 use super::{ConvCtx, Converter, OutputKind, Protocol};
 use crate::core::node::{MasqueNode, WgNode};
@@ -49,22 +48,19 @@ impl Converter for SingBox {
             .map_err(|e| format!("singbox 模板不是合法 JSON: {e}"))?;
 
         let mut endpoints: Vec<Value> = Vec::new();
-        let mut outbound_nodes: Vec<Value> = Vec::new();
 
         for node in ctx.nodes {
             match node {
                 crate::core::Node::Wg(w) => endpoints.push(wg_to_singbox(w)),
-                crate::core::Node::Masque(m) => outbound_nodes.push(masque_to_singbox(m)),
+                crate::core::Node::Masque(m) => endpoints.push(masque_to_singbox(m)),
             }
         }
-        if endpoints.is_empty() && outbound_nodes.is_empty() {
+        if endpoints.is_empty() {
             return Err("没有可渲染的节点".into());
         }
 
-        // 别名列表：wg 在前（endpoints），masque 在后（outbounds）
         let names: Vec<String> = endpoints
             .iter()
-            .chain(outbound_nodes.iter())
             .map(|v| {
                 v.get("tag")
                     .and_then(|t| t.as_str())
@@ -73,7 +69,7 @@ impl Converter for SingBox {
             })
             .collect();
 
-        // chain=on 的链式组由 chain::render 负责，这里只把节点填进 endpoints/outbounds
+        // chain=on 的链式组由 chain::render 负责，这里只把节点填进 endpoints
 
         config
             .as_object_mut()
@@ -83,14 +79,6 @@ impl Converter for SingBox {
             .as_array_mut()
             .ok_or("singbox 模板 endpoints 必须是数组")?
             .extend(endpoints);
-        config
-            .as_object_mut()
-            .unwrap()
-            .entry("outbounds")
-            .or_insert_with(|| json!([]))
-            .as_array_mut()
-            .ok_or("singbox 模板 outbounds 必须是数组")?
-            .extend(outbound_nodes);
 
         fill_selector_names(&mut config, &names);
         serde_json::to_string_pretty(&config).map_err(|e| format!("singbox 序列化失败: {e}"))
@@ -109,7 +97,8 @@ fn wg_to_singbox(node: &WgNode) -> Value {
             "address": node.server,
             "port": node.port,
             "public_key": node.public_key,
-            "allowed_ips": ["0.0.0.0/0", "::/0"],
+            "reserved": &node.reserved,
+            "allowed_ips": ["0.0.0.0/0", "::/0"], // sing-box 1.15.0 废弃，留着兼容 1.14.13
         }],
     });
     if let Some(params) = &node.amnezia {
@@ -121,19 +110,31 @@ fn wg_to_singbox(node: &WgNode) -> Value {
     endpoint
 }
 
-/// 中性 MASQUE 节点 → sing-box masque outbound。
+/// 中性 MASQUE 节点 → sing-box masque-client endpoint。
 fn masque_to_singbox(node: &MasqueNode) -> Value {
-    let outbound = json!({
-        "type": "masque",
+    // ipv4/ipv6 为空时过滤，避免生成 "/32"、"/128" 空项
+    let mut address = Vec::new();
+    let h_v4 = node.ipv4.trim();
+    let h_v6 = node.ipv6.trim();
+    if !h_v4.is_empty() {
+        address.push(format!("{h_v4}/32"));
+    }
+    if !h_v6.is_empty() {
+        address.push(format!("{h_v6}/128"));
+    }
+    // 两个都为空时保底，避免 address 数组为空导致内核报错
+    if address.is_empty() {
+        address.push("172.16.0.2/32".to_string());
+    }
+    let endpoint = json!({
+        "type": "masque-client",
         "tag": node.name,
         "server": node.server,
         "server_port": node.port,
         "profile": "cloudflare",
-        "vhttp": "auto",
         "private_key": node.private_key,
         "public_key": node.public_key,
-        "ip": node.ipv4,
-        "ipv6": node.ipv6,
+        "address": address,
         "mtu": node.mtu,
         "tls": {
             "enabled": true,
@@ -141,7 +142,7 @@ fn masque_to_singbox(node: &MasqueNode) -> Value {
         },
     });
 
-    outbound
+    endpoint
 }
 
 /// 把模板中 selector/urltest 的 {all} 占位替换为实际节点名。

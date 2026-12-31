@@ -901,7 +901,7 @@ pub fn build_singbox(
         .map_err(|e| format!("singbox 模板不是合法 JSON: {e}"))?;
 
     let mut endpoints: Vec<Value> = Vec::new();
-    let mut outbounds: Vec<Value> = Vec::new();
+
     // 与 mihomo 一致：selector 只收链式出口；urltest 只收直连内层（无 detour），
     // 自动测速绝不测链式出口，避免测速流量经链路与环路。
     let mut exits: Vec<String> = Vec::new();
@@ -909,12 +909,12 @@ pub fn build_singbox(
 
     for pair in &plan.pairs {
         let iv = link_singbox(&pair.inner, None)?;
-        push_singbox(&mut endpoints, &mut outbounds, &pair.inner, iv);
+        push_singbox(&mut endpoints, iv);
         direct.push(pair.inner.tag().to_string());
         match pair.outer.as_ref() {
             Some(outer) => {
                 let ov = link_singbox(outer, Some(pair.inner.tag()))?;
-                push_singbox(&mut endpoints, &mut outbounds, outer, ov);
+                push_singbox(&mut endpoints, ov);
                 exits.push(outer.tag().to_string());
             }
             None => exits.push(pair.inner.tag().to_string()),
@@ -929,14 +929,6 @@ pub fn build_singbox(
         .as_array_mut()
         .ok_or("endpoints 必须是数组")?
         .extend(endpoints);
-    config
-        .as_object_mut()
-        .unwrap()
-        .entry("outbounds")
-        .or_insert_with(|| json!([]))
-        .as_array_mut()
-        .ok_or("outbounds 必须是数组")?
-        .extend(outbounds);
 
     fill_selector_names(&mut config, &exits, &direct);
 
@@ -1028,12 +1020,9 @@ fn link_singbox(link: &LinkNode, detour: Option<&str>) -> Result<Value, String> 
     }
 }
 
-fn push_singbox(endpoints: &mut Vec<Value>, outbounds: &mut Vec<Value>, link: &LinkNode, v: Value) {
-    match link {
-        // sing-box 1.14+：wireguard / openvpn 都属于 endpoint
-        LinkNode::Wg(_) | LinkNode::OpenVpn(_) => endpoints.push(v),
-        LinkNode::Masque(_) => outbounds.push(v),
-    }
+fn push_singbox(endpoints: &mut Vec<Value>, v: Value) {
+    // sing-box 1.14+：wireguard / masque-client / openvpn-client 都属于 endpoint
+    endpoints.push(v);
 }
 
 /// 填占位 `{all}`：
@@ -1084,7 +1073,8 @@ fn warp_singbox(link: &LinkNode, detour: Option<&str>) -> Result<Value, String> 
                     "address": n.server,
                     "port": n.port,
                     "public_key": n.public_key,
-                    "allowed_ips": ["0.0.0.0/0", "::/0"],
+                    "reserved": &n.reserved,
+                    "allowed_ips": ["0.0.0.0/0", "::/0"], // sing-box 1.15.0 废弃，留着兼容 1.14.13
                 }],
             });
             if let Some(p) = n.amnezia.as_ref() {
@@ -1102,27 +1092,38 @@ fn warp_singbox(link: &LinkNode, detour: Option<&str>) -> Result<Value, String> 
             Ok(endpoint)
         }
         LinkNode::Masque(n) => {
-            let mut outbound = json!({
-                "type": "masque",
+            // ipv4/ipv6 为空时过滤，避免生成 "/32"、"/128" 空项；都为空时保底
+            let mut address = Vec::new();
+            let h_v4 = n.ipv4.trim();
+            let h_v6 = n.ipv6.trim();
+            if !h_v4.is_empty() {
+                address.push(format!("{h_v4}/32"));
+            }
+            if !h_v6.is_empty() {
+                address.push(format!("{h_v6}/128"));
+            }
+            if address.is_empty() {
+                address.push("172.16.0.2/32".to_string());
+            }
+            let mut endpoint = json!({
+                "type": "masque-client",
                 "tag": n.name,
                 "server": n.server,
                 "server_port": n.port,
                 "profile": "cloudflare",
-                "vhttp": "auto",
                 "private_key": n.private_key,
                 "public_key": n.public_key,
-                "ip": n.ipv4,
-                "ipv6": n.ipv6,
+                "address": address,
                 "mtu": n.mtu,
                 "tls": { "enabled": true, "server_name": n.server_name },
             });
             if let Some(d) = detour {
-                outbound
+                endpoint
                     .as_object_mut()
-                    .expect("outbound object")
+                    .expect("endpoint object")
                     .insert("detour".into(), json!(d));
             }
-            Ok(outbound)
+            Ok(endpoint)
         }
         LinkNode::OpenVpn(_) => unreachable!("openvpn 由 link_singbox → openvpn_singbox 渲染"),
     }
