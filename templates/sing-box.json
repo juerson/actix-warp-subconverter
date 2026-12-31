@@ -79,18 +79,7 @@
         "server": "dns_cn"
       },
       {
-        "rule_set": [
-          "geosite-category-ads-all",
-          "geosite-category-telemetry",
-          "hagezi-pro",
-          "adguard-dns-filter",
-          "acl4ssr-banad"
-        ],
-        "action": "predefined",
-        "rcode": "REFUSED"
-      },
-      {
-        "rule_set": "geosite-category-doh",
+        "rule_set": "geosite-category-ads-all",
         "action": "predefined",
         "rcode": "REFUSED"
       },
@@ -105,8 +94,7 @@
         ],
         "rule_set": [
           "geosite-geolocation-!cn",
-          "geosite-category-ai-!cn",
-          "geosite-tld-!cn"
+          "geosite-category-ai-!cn"
         ],
         "server": "dns_fakeip"
       },
@@ -118,8 +106,7 @@
         ],
         "rule_set": [
           "geosite-geolocation-!cn",
-          "geosite-category-ai-!cn",
-          "geosite-tld-!cn"
+          "geosite-category-ai-!cn"
         ],
         "server": "dns_proxy"
       },
@@ -256,17 +243,7 @@
         "outbound": "DIRECT"
       },
       {
-        "rule_set": [
-          "geosite-category-ads-all",
-          "geosite-category-telemetry",
-          "hagezi-pro",
-          "adguard-dns-filter",
-          "acl4ssr-banad"
-        ],
-        "outbound": "🛡️广告"
-      },
-      {
-        "rule_set": "geosite-category-doh",
+        "rule_set": "geosite-category-ads-all",
         "outbound": "🛡️广告"
       },
       {
@@ -276,8 +253,7 @@
       {
         "rule_set": [
           "geosite-geolocation-!cn",
-          "geosite-category-ai-!cn",
-          "geosite-tld-!cn"
+          "geosite-category-ai-!cn"
         ],
         "outbound": "🐟漏网"
       },
@@ -289,99 +265,51 @@
     "rule_set": [
       {
         "type": "remote",
-        "tag": "geosite-cn",
-        "url": "https://cdn.jsdelivr.net/gh/SagerNet/sing-geosite@rule-set/geosite-cn.srs",
+        "tag": "geosite-private",
+        "format": "binary",
+        "url": "https://fastly.jsdelivr.net/gh/SagerNet/sing-geosite@rule-set/geosite-private.srs",
         "http_client": "download",
-        "update_interval": "120h0m0s",
-        "format": "binary"
+        "update_interval": "120h0m0s"
+      },
+      {
+        "type": "remote",
+        "tag": "geosite-cn",
+        "format": "binary",
+        "url": "https://fastly.jsdelivr.net/gh/SagerNet/sing-geosite@rule-set/geosite-cn.srs",
+        "http_client": "download",
+        "update_interval": "120h0m0s"
       },
       {
         "type": "remote",
         "tag": "geosite-geolocation-!cn",
-        "url": "https://cdn.jsdelivr.net/gh/SagerNet/sing-geosite@rule-set/geosite-geolocation-!cn.srs",
+        "format": "binary",
+        "url": "https://fastly.jsdelivr.net/gh/SagerNet/sing-geosite@rule-set/geosite-geolocation-!cn.srs",
         "http_client": "download",
-        "update_interval": "120h0m0s",
-        "format": "binary"
+        "update_interval": "120h0m0s"
       },
       {
         "type": "remote",
         "tag": "geosite-category-ai-!cn",
-        "url": "https://cdn.jsdelivr.net/gh/SagerNet/sing-geosite@rule-set/geosite-category-ai-!cn.srs",
+        "format": "binary",
+        "url": "https://fastly.jsdelivr.net/gh/SagerNet/sing-geosite@rule-set/geosite-category-ai-!cn.srs",
         "http_client": "download",
-        "update_interval": "120h0m0s",
-        "format": "binary"
-      },
-      {
-        "type": "remote",
-        "tag": "geosite-tld-!cn",
-        "url": "https://cdn.jsdelivr.net/gh/SagerNet/sing-geosite@rule-set/geosite-tld-!cn.srs",
-        "http_client": "download",
-        "update_interval": "120h0m0s",
-        "format": "binary"
-      },
-      {
-        "type": "remote",
-        "tag": "geosite-category-doh",
-        "url": "https://cdn.jsdelivr.net/gh/SagerNet/sing-geosite@rule-set/geosite-category-doh.srs",
-        "http_client": "download",
-        "update_interval": "120h0m0s",
-        "format": "binary"
-      },
-      {
-        "type": "remote",
-        "tag": "geosite-category-telemetry",
-        "url": "https://cdn.jsdelivr.net/gh/SagerNet/sing-geosite@rule-set/geosite-category-telemetry.srs",
-        "http_client": "download",
-        "update_interval": "120h0m0s",
-        "format": "binary"
+        "update_interval": "120h0m0s"
       },
       {
         "type": "remote",
         "tag": "geosite-category-ads-all",
-        "url": "https://cdn.jsdelivr.net/gh/SagerNet/sing-geosite@rule-set/geosite-category-ads-all.srs",
+        "format": "binary",
+        "url": "https://fastly.jsdelivr.net/gh/SagerNet/sing-geosite@rule-set/geosite-category-ads-all.srs",
         "http_client": "download",
-        "update_interval": "120h0m0s",
-        "format": "binary"
-      },
-      {
-        "type": "remote",
-        "tag": "hagezi-pro",
-        "url": "https://cdn.jsdelivr.net/gh/razaxq/dns-blocklists-sing-box@rule-set/hagezi-pro.srs",
-        "http_client": "download",
-        "update_interval": "120h0m0s",
-        "format": "binary"
-      },
-      {
-        "type": "remote",
-        "tag": "adguard-dns-filter",
-        "url": "https://cdn.jsdelivr.net/gh/razaxq/dns-blocklists-sing-box@rule-set/adguard-dns-filter.srs",
-        "http_client": "download",
-        "update_interval": "120h0m0s",
-        "format": "binary"
-      },
-      {
-        "type": "remote",
-        "tag": "acl4ssr-banad",
-        "url": "https://cdn.jsdelivr.net/gh/KaringX/karing-ruleset@sing/ACL4SSR/BanAD.srs",
-        "http_client": "download",
-        "update_interval": "120h0m0s",
-        "format": "binary"
-      },
-      {
-        "type": "remote",
-        "tag": "geosite-private",
-        "url": "https://cdn.jsdelivr.net/gh/SagerNet/sing-geosite@rule-set/geosite-private.srs",
-        "http_client": "download",
-        "update_interval": "120h0m0s",
-        "format": "binary"
+        "update_interval": "120h0m0s"
       },
       {
         "type": "remote",
         "tag": "geoip-cn",
-        "url": "https://cdn.jsdelivr.net/gh/SagerNet/sing-geoip@rule-set/geoip-cn.srs",
+        "format": "binary",
+        "url": "https://fastly.jsdelivr.net/gh/SagerNet/sing-geoip@rule-set/geoip-cn.srs",
         "http_client": "download",
-        "update_interval": "120h0m0s",
-        "format": "binary"
+        "update_interval": "120h0m0s"
       }
     ],
     "final": "🐟漏网",
